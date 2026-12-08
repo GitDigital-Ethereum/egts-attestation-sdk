@@ -1,3 +1,347 @@
+# EGTS Attestation SDK
+
+The TypeScript/JavaScript SDK for interacting with the Ethereum Attestation Service (EAS) Protocol – create, manage, and verify on‑chain and off‑chain attestations across multiple blockchain networks.
+
+https://img.shields.io/badge/License-MIT-yellow.svg
+https://img.shields.io/badge/GitHub-GitDigital--Ethereum%2Fegts--attestation--sdk-blue
+
+---
+
+## 📖 Introduction
+
+The Ethereum Attestation Service (EAS) is a free and open protocol for making attestations – verifiable claims – on EVM‑compatible blockchains. This SDK provides a convenient, type‑safe way to interact with the EAS smart contracts and the broader attestation ecosystem from your JavaScript or TypeScript application.
+
+Whether you are building a reputation system, a KYC solution, a voting mechanism, or any application that requires portable trust, this SDK gives you the tools to:
+
+· Register custom schemas.
+· Create and revoke on‑chain attestations.
+· Create off‑chain attestations that can be verified later.
+· Use delegated attestations to let a third party pay gas on your behalf.
+· Work with private data using Merkle trees.
+· Connect with either viem or ethers v6.
+
+This repository is a fork of the official ethereum-attestation-service/eas-sdk-v2 package.
+
+---
+
+### ✨ Features
+
+· Full EAS Protocol Coverage – Schemas, on‑chain attestations, off‑chain attestations, revocations, and timestamps.
+· Delegated Attestations – Allow a separate account to submit an attestation and pay the gas fees.
+· Multi‑Attest – Create multiple on‑chain attestations in a single transaction.
+· Private Data (Merkle Trees) – Create attestations with selectively disclosable private data using Merkle proofs.
+· Dual Library Support – Seamless integration with both viem and ethers v6 (providing both signers and providers).
+· Gas Estimation – Estimate gas costs for any transaction before sending it on‑chain.
+· Offchain Attestation Versioning – Supports both legacy (v0) and current (v1) offchain attestation formats.
+· TypeScript‑First – Written in TypeScript with complete type definitions.
+· Multi‑Chain Ready – The same SDK works across Ethereum and every major network where EAS is deployed.
+
+---
+
+#### 🛠 Tech Stack
+
+Layer Technology
+Language TypeScript
+Package Manager pnpm (also supported: npm, yarn)
+Blockchain Libraries viem, ethers v6
+License MIT
+
+---
+
+## 📋 Prerequisites
+
+· Node.js ≥ 18 (recommended)
+· A package manager: pnpm, npm, or yarn
+· An RPC endpoint (e.g., Infura, Alchemy) for the network you wish to interact with
+· A signer (private key or wallet) if you need to send transactions
+
+---
+
+### 🚀 Installation
+
+Install the SDK using your preferred package manager:
+
+```bash
+# pnpm (recommended)
+pnpm add @ethereum-attestation-service/eas-sdk-v2
+
+# npm
+npm install @ethereum-attestation-service/eas-sdk-v2
+
+# yarn
+yarn add @ethereum-attestation-service/eas-sdk-v2
+```
+
+The package name in the original repository is @ethereum-attestation-service/eas-sdk-v2. If you are using a forked or custom version, adjust the package name accordingly.
+
+---
+
+#### 🧑‍💻 Quick Start
+
+Initializing the SDK
+
+Import the SDK and connect it to the EAS contract on your chosen network. You can use either viem or ethers v6.
+
+Using viem (read‑only with PublicClient)
+
+```typescript
+import { EAS } from '@ethereum-attestation-service/eas-sdk-v2';
+import { createPublicClient, http } from 'viem';
+import { sepolia } from 'viem/chains';
+
+const EASContractAddress = '0xC2679fBD37d54388Ce493F1DB75320D236e1815e'; // Sepolia
+
+const publicClient = createPublicClient({
+  chain: sepolia,
+  transport: http('https://sepolia.infura.io/v3/YOUR_PROJECT_ID'),
+});
+
+const eas = new EAS(EASContractAddress, { signer: publicClient });
+```
+
+Using ethers v6 (write‑enabled with Wallet)
+
+```typescript
+import { ethers } from 'ethers';
+import { EAS } from '@ethereum-attestation-service/eas-sdk-v2';
+
+const provider = new ethers.JsonRpcProvider('https://mainnet.infura.io/v3/YOUR_PROJECT_ID');
+const wallet = new ethers.Wallet('0xYOUR_PRIVATE_KEY', provider);
+
+const eas = new EAS('0xYourEASContractAddress', { signer: wallet });
+```
+
+For more details on providing signers and providers, see the original README.
+
+---
+
+##### 📚 Usage Examples
+
+Getting an Attestation
+
+Retrieve an existing on‑chain attestation by its UID:
+
+```typescript
+import { EAS, NO_EXPIRATION } from '@ethereum-attestation-service/eas-sdk-v2';
+
+const eas = new EAS(EASContractAddress);
+eas.connect(provider);
+
+const uid = '0xff08bbf3d3e6e0992fc70ab9b9370416be59e87897c3d42b20549901d2cccc3e';
+const attestation = await eas.getAttestation(uid);
+console.log(attestation);
+```
+
+The returned object includes fields such as uid, schema, recipient, attester, time, expirationTime, revocable, and data.
+
+Creating an On‑Chain Attestation
+
+```typescript
+import { EAS, NO_EXPIRATION, SchemaEncoder } from '@ethereum-attestation-service/eas-sdk-v2';
+
+const eas = new EAS(EASContractAddress);
+eas.connect(signer);
+
+const schemaEncoder = new SchemaEncoder('uint256 eventId, uint8 voteIndex');
+const encodedData = schemaEncoder.encodeData([
+  { name: 'eventId', value: 1, type: 'uint256' },
+  { name: 'voteIndex', value: 1, type: 'uint8' },
+]);
+
+const schemaUID = '0xb16fa048b0d597f5a821747eba64efa4762ee5143e9a80600d0005386edfc995';
+
+const transaction = await eas.attest({
+  schema: schemaUID,
+  data: {
+    recipient: '0xFD50b031E778fAb33DfD2Fc3Ca66a1EeF0652165',
+    expirationTime: NO_EXPIRATION,
+    revocable: true,
+    data: encodedData,
+  },
+});
+
+const newAttestationUID = await transaction.wait();
+console.log('New attestation UID:', newAttestationUID);
+```
+
+This example is taken directly from the SDK's documentation.
+
+Creating Multiple On‑Chain Attestations (Multi‑Attest)
+
+```typescript
+const transaction = await eas.multiAttest([
+  {
+    schema: schemaUID,
+    data: [
+      {
+        recipient: '0xFD50b031E778fAb33DfD2Fc3Ca66a1EeF0652165',
+        expirationTime: NO_EXPIRATION,
+        revocable: true,
+        data: encodedData,
+      },
+      {
+        recipient: '0xA1207F3BBa224E2c9c3c6D5aF63D0eb1582Ce587',
+        expirationTime: NO_EXPIRATION,
+        revocable: false,
+        data: encodedData2,
+      },
+    ],
+  },
+]);
+```
+
+See the README for the full context.
+
+Revoking an On‑Chain Attestation
+
+```typescript
+const transaction = await eas.revoke({
+  schema: '0x85500e806cf1e74844d51a20a6d893fe1ed6f6b0738b50e43d774827d08eca61',
+  data: {
+    uid: '0x6776de8122c352b4d671003e58ca112aedb99f34c629a1d1fe3b332504e2943a',
+  },
+});
+
+await transaction.wait();
+```
+
+
+
+Creating an Off‑Chain Attestation
+
+```typescript
+import { EAS, NO_EXPIRATION, SchemaEncoder } from '@ethereum-attestation-service/eas-sdk-v2';
+
+const eas = new EAS(EASContractAddress);
+const offchain = await eas.getOffchain();
+
+const schemaEncoder = new SchemaEncoder('uint256 eventId, uint8 voteIndex');
+const encodedData = schemaEncoder.encodeData([
+  { name: 'eventId', value: 1, type: 'uint256' },
+  { name: 'voteIndex', value: 1, type: 'uint8' },
+]);
+
+const offchainAttestation = await offchain.signOffchainAttestation(
+  {
+    recipient: '0xFD50b031E778fAb33DfD2Fc3Ca66a1EeF0652165',
+    expirationTime: NO_EXPIRATION,
+    time: BigInt(Math.floor(Date.now() / 1000)),
+    revocable: true,
+    schema: '0xb16fa048b0d597f5a821747eba64efa4762ee5143e9a80600d0005386edfc995',
+    refUID: '0x0000000000000000000000000000000000000000000000000000000000000000',
+    data: encodedData,
+  },
+  signer,
+);
+```
+
+This produces a signed offchain attestation object that can be shared or stored.
+
+Creating a Delegated On‑Chain Attestation
+
+Delegated attestations allow a separate account to submit the attestation and pay the gas fee.
+
+```typescript
+const delegated = await eas.signDelegatedAttestation({
+  schema: schemaUID,
+  data: {
+    recipient: '0xFD50b031E778fAb33DfD2Fc3Ca66a1EeF0652165',
+    expirationTime: NO_EXPIRATION,
+    revocable: true,
+    data: encodedData,
+  },
+  attester: '0xYourAttesterAddress',
+  deadline: BigInt(Math.floor(Date.now() / 1000) + 3600), // 1 hour
+});
+
+const transaction = await eas.attestByDelegation(delegated);
+await transaction.wait();
+```
+
+The SDK handles the EIP‑712 signature and submission.
+
+Private Data with Merkle Trees
+
+The SDK includes a PrivateData class for creating attestations with selectively disclosable private data.
+
+```typescript
+import { PrivateData } from '@ethereum-attestation-service/eas-sdk-v2';
+
+// Create private data and generate Merkle proofs
+// (See the full README for complete examples)
+```
+
+The original documentation covers creating private data, getting the full Merkle tree, generating multi‑proofs, and verifying proofs.
+
+Gas Estimation
+
+Every transaction object returned by the SDK exposes an estimateGas() method:
+
+```typescript
+const transaction = await eas.attest({ /* ... */ });
+const estimatedGas = await transaction.estimateGas();
+console.log('Estimated gas:', estimatedGas.toString());
+```
+
+
+
+---
+
+###### 📂 Project Structure (Overview)
+
+```
+egts-attestation-sdk/
+├── src/                  # TypeScript source files
+│   ├── eas/              # Core EAS contract wrapper
+│   ├── offchain/         # Offchain attestation logic
+│   ├── schema/           # Schema encoder and registry
+│   └── private-data/     # Merkle tree utilities
+├── test/                 # Test suite
+├── package.json
+└── README.md
+```
+
+The exact directory layout may vary. Refer to the repository for the most up‑to‑date structure.
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! If you find a bug or have an idea for improvement:
+
+1. Fork the repository.
+2. Create a feature branch (git checkout -b feature/amazing-feature).
+3. Commit your changes (git commit -m 'Add amazing feature').
+4. Push to the branch (git push origin feature/amazing-feature).
+5. Open a Pull Request.
+
+Please ensure your code passes linting and tests before submitting.
+
+---
+
+### 📄 License
+
+This project is licensed under the MIT License. See the LICENSE file for details.
+
+---
+
+#### 🙏 Acknowledgments
+
+· The Ethereum Attestation Service team for building the core protocol and the original SDK.
+· The original ethereum-attestation-service/eas-sdk-v2 repository, which serves as the foundation for this project.
+· All contributors to the EAS ecosystem.
+
+---
+
+##### 📚 Resources
+
+· Official EAS Documentation: https://docs.attest.org
+· EAS Contracts Repository: https://github.com/ethereum-attestation-service/eas-contracts
+· Original EAS SDK v2: https://github.com/ethereum-attestation-service/eas-sdk-v2
+· EAS Explorer: https://easscan.org
+
+
+
 # Ethereum Attestation Service - TypeScript/JavaScript SDK
 
 [![Docs](https://img.shields.io/badge/docs-%F0%9F%93%84-blue)](https://eas.eth.link)
