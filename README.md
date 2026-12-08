@@ -26,11 +26,11 @@ This repository is a fork of the official ethereum-attestation-service/eas-sdk-v
 
 ### ✨ Features
 
-· Full EAS Protocol Coverage – Schemas, on‑chain attestations, off‑chain attestations, revocations, and timestamps.
-· Delegated Attestations – Allow a separate account to submit an attestation and pay the gas fees.
-· Multi‑Attest – Create multiple on‑chain attestations in a single transaction.
-· Private Data (Merkle Trees) – Create attestations with selectively disclosable private data using Merkle proofs.
-· Dual Library Support – Seamless integration with both viem and ethers v6 (providing both signers and providers).
+> · Full EAS Protocol Coverage – Schemas, on‑chain attestations, off‑chain attestations, revocations, and timestamps.
+> · Delegated Attestations – Allow a separate account to submit an attestation and pay the gas fees.
+> · Multi‑Attest – Create multiple on‑chain attestations in a single transaction.
+> · Private Data (Merkle Trees) – Create attestations with selectively disclosable private data using Merkle proofs.
+> · Dual Library Support – Seamless integration with both viem and ethers v6 (providing both signers and providers).
 · Gas Estimation – Estimate gas costs for any transaction before sending it on‑chain.
 · Offchain Attestation Versioning – Supports both legacy (v0) and current (v1) offchain attestation formats.
 · TypeScript‑First – Written in TypeScript with complete type definitions.
